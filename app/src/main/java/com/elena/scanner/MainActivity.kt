@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
                 val vm: ScanVM = viewModel()
                 vmRef = vm
                 LaunchedEffect(Unit) {
+                    vm.refreshMode()
                     vm.scanApps()
                     vm.checkUpdate()
                 }
@@ -101,7 +102,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        vmRef?.let { it.permTick = it.permTick + 1 }
+        vmRef?.let { it.permTick = it.permTick + 1; it.refreshMode() }
     }
 }
 
@@ -116,6 +117,13 @@ private enum class Tab(val title: String, val icon: ImageVector) {
 @Composable
 private fun AppRoot(vm: ScanVM) {
     var tab by remember { mutableIntStateOf(0) }
+    val toastCtx = LocalContext.current
+    LaunchedEffect(vm.message) {
+        if (vm.message.isNotEmpty()) {
+            Toast.makeText(toastCtx, vm.message, Toast.LENGTH_LONG).show()
+            vm.message = ""
+        }
+    }
     Scaffold(
         containerColor = Bg,
         bottomBar = {
@@ -204,7 +212,7 @@ private fun openAppSettings(ctx: Context, pkg: String) {
 }
 
 @Composable
-private fun AppCard(a: AppRow) {
+private fun AppCard(a: AppRow, onToggle: ((Boolean) -> Unit)? = null, busy: Boolean = false) {
     val ctx = LocalContext.current
     Box2 {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -213,6 +221,16 @@ private fun AppCard(a: AppRow) {
                 Text(a.pkg, fontSize = 11.sp, color = Dim)
             }
             Pill("score ${a.score}", if (a.score >= 50) Red else if (a.score >= 25) Orange else Teal)
+        }
+        if (onToggle != null && a.bootClasses.isNotEmpty() && !a.isSystem) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Text(
+                    if (a.bootBlocked) "Start at boot: BLOCKED" else "Start at boot: allowed",
+                    color = if (a.bootBlocked) Teal else Orange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(checked = !a.bootBlocked, enabled = !busy, onCheckedChange = { onToggle(it) })
+            }
         }
         a.reasons.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFFD0DCE8), modifier = Modifier.padding(top = 2.dp)) }
         if (a.totalBytes > 0) Text(
@@ -242,6 +260,39 @@ private fun OverviewScreen(vm: ScanVM) {
         modifier = Modifier.fillMaxSize()
     ) {
         item { Title("ElenaScanner", "Finds why your phone boots slowly, runs hot and fills up") }
+
+        item {
+            Box2 {
+                Button(
+                    onClick = { vm.boost() },
+                    enabled = !vm.boostRunning && !vm.scanningApps,
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                ) { Text(if (vm.boostRunning) "Boosting..." else "BOOST — free RAM & cache", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                if (vm.boostRunning) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                if (vm.boostResult.isNotEmpty()) Text(vm.boostResult, color = Color(0xFFD0DCE8), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+
+        item {
+            Box2 {
+                val modeText = when (vm.shellMode) {
+                    Shell.Mode.SHIZUKU -> "ON (Shizuku)"
+                    Shell.Mode.ROOT -> "ON (root)"
+                    Shell.Mode.NONE -> "OFF"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Control access", fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("Needed to block apps from starting at boot and to clear other apps' cache", fontSize = 11.sp, color = Dim)
+                    }
+                    Pill(modeText, if (vm.shellMode == Shell.Mode.NONE) Orange else Teal)
+                }
+                if (vm.shellMode == Shell.Mode.NONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    Button(onClick = { vm.requestShizuku() }) { Text("Use Shizuku", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { vm.tryRoot() }) { Text("Try root", fontSize = 12.sp) }
+                }
+            }
+        }
 
         item {
             Box2 {
@@ -315,7 +366,7 @@ private fun StartupScreen(vm: ScanVM) {
     var showSystem by remember { mutableStateOf(false) }
     var onlyBoot by remember { mutableStateOf(true) }
     val list = vm.apps.filter { (showSystem || !it.isSystem) && (!onlyBoot || it.bootReceiver || it.startedAfterBoot) }
-        .filter { it.score > 0 }
+        .filter { it.score > 0 || it.bootBlocked }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -330,7 +381,7 @@ private fun StartupScreen(vm: ScanVM) {
             if (d != null) Box2 {
                 val df = SimpleDateFormat("EEE d MMM, HH:mm", Locale.US)
                 Text("Last boot: ${df.format(Date(d.bootTimeMs))}", color = Color.White)
-                Text("${vm.apps.count { it.bootReceiver && !it.isSystem }} user apps are registered to start at boot.", color = Dim, fontSize = 13.sp)
+                Text("${vm.apps.count { it.bootReceiver && !it.bootBlocked && !it.isSystem }} user apps start at boot, ${vm.apps.count { it.bootBlocked }} blocked by you.", color = Dim, fontSize = 13.sp)
                 if (!Scanner.hasUsageAccess(LocalContext.current))
                     Text("Allow Usage access (Overview tab) to also see which apps were really active right after boot.", color = Orange, fontSize = 12.sp)
             }
@@ -346,7 +397,9 @@ private fun StartupScreen(vm: ScanVM) {
             }
         }
         if (vm.scanningApps) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        items(list.take(80), key = { it.pkg }) { AppCard(it) }
+        items(list.take(80), key = { it.pkg }) { a ->
+            AppCard(a, onToggle = { allowed -> vm.setStartupAllowed(a, allowed) }, busy = vm.busyPkg != null)
+        }
         if (list.isEmpty() && !vm.scanningApps) item { Text("Nothing to show yet. Run a scan from the Overview tab.", color = Dim) }
     }
 }

@@ -35,7 +35,7 @@ object Report {
         }
 
         val userApps = apps.filter { !it.isSystem }
-        val boot = userApps.count { it.bootReceiver }
+        val boot = userApps.count { it.bootReceiver && !it.bootBlocked }
         if (boot >= 15) out.add(Finding(Severity.HIGH, "Many apps start at boot",
             "$boot user apps register to start when the phone boots. This is the #1 cause of slow startup."))
         else if (boot >= 8) out.add(Finding(Severity.WARN, "Quite a few apps start at boot",
@@ -129,8 +129,8 @@ object Report {
         }
         sb.appendLine()
 
-        sb.appendLine("== ALL USER APPS THAT START AT BOOT (${user.count { it.bootReceiver }}) ==")
-        sb.appendLine(user.filter { it.bootReceiver }.joinToString(", ") { it.label })
+        sb.appendLine("== ALL USER APPS THAT START AT BOOT (${user.count { it.bootReceiver && !it.bootBlocked }}) ==")
+        sb.appendLine(user.filter { it.bootReceiver && !it.bootBlocked }.joinToString(", ") { it.label })
         sb.appendLine()
 
         val sysSus = apps.filter { it.isSystem && it.score >= 25 }.take(10)

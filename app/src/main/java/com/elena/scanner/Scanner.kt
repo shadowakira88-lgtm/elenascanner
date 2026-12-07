@@ -117,8 +117,39 @@ object Scanner {
         null
     }
 
-    private fun bootReceiverPackages(pm: PackageManager): Set<String> {
-        val out = HashSet<String>()
+    fun isBootBlocked(pm: PackageManager, pkg: String, classes: List<String>): Boolean {
+        if (classes.isEmpty()) return false
+        return classes.all {
+            try {
+                val s = pm.getComponentEnabledSetting(android.content.ComponentName(pkg, it))
+                s == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
+                    s == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+
+    fun cacheTotal(ctx: Context): Long {
+        var sum = 0L
+        try {
+            val pm = ctx.packageManager
+            val ssm = ctx.getSystemService(Context.STORAGE_STATS_SERVICE) as StorageStatsManager
+            val list = if (Build.VERSION.SDK_INT >= 33) pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
+            else pm.getInstalledPackages(0)
+            for (p in list) {
+                try {
+                    sum += ssm.queryStatsForPackage(StorageManager.UUID_DEFAULT, p.packageName, Process.myUserHandle()).cacheBytes
+                } catch (_: Throwable) {
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return sum
+    }
+
+    private fun bootReceiverPackages(pm: PackageManager): Map<String, Set<String>> {
+        val out = HashMap<String, MutableSet<String>>()
         val actions = listOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
@@ -126,10 +157,11 @@ object Scanner {
         )
         for (a in actions) {
             try {
+                val fl = PackageManager.MATCH_DISABLED_COMPONENTS
                 val list = if (Build.VERSION.SDK_INT >= 33)
-                    pm.queryBroadcastReceivers(Intent(a), PackageManager.ResolveInfoFlags.of(0))
-                else pm.queryBroadcastReceivers(Intent(a), 0)
-                list.forEach { out.add(it.activityInfo.packageName) }
+                    pm.queryBroadcastReceivers(Intent(a), PackageManager.ResolveInfoFlags.of(fl.toLong()))
+                else pm.queryBroadcastReceivers(Intent(a), fl)
+                list.forEach { out.getOrPut(it.activityInfo.packageName) { HashSet() }.add(it.activityInfo.name) }
             } catch (_: Throwable) {
             }
         }
@@ -235,7 +267,9 @@ object Scanner {
             } catch (_: Throwable) {
                 pkg
             }
-            val boot = pkg in bootPkgs
+            val classes = bootPkgs[pkg]?.toList() ?: emptyList()
+            val bootBlocked = isBootBlocked(pm, pkg, classes)
+            val boot = classes.isNotEmpty() && !bootBlocked
             val unrestricted = try {
                 powerMgr.isIgnoringBatteryOptimizations(pkg)
             } catch (_: Throwable) {
@@ -305,7 +339,7 @@ object Scanner {
 
             rows.add(
                 AppRow(
-                    pkg = pkg, label = label, isSystem = isSys, bootReceiver = boot,
+                    pkg = pkg, label = label, isSystem = isSys, bootReceiver = classes.isNotEmpty(), bootClasses = classes, bootBlocked = bootBlocked,
                     startedAfterBoot = pkg in bootWindow, unrestricted = unrestricted,
                     accessibility = pkg in a11y, notifListener = pkg in listeners,
                     serviceCount = svc, receiverCount = rec,

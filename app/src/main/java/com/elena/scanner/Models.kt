@@ -25,6 +25,8 @@ data class AppRow(
     val label: String,
     val isSystem: Boolean,
     val bootReceiver: Boolean,
+    val bootClasses: List<String>,
+    val bootBlocked: Boolean,
     val startedAfterBoot: Boolean,
     val unrestricted: Boolean,
     val accessibility: Boolean,

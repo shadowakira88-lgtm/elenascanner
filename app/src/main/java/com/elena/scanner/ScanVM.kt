@@ -26,8 +26,90 @@ class ScanVM(app: Application) : AndroidViewModel(app) {
     var updateBusy by mutableStateOf(false)
     var updateProgress by mutableIntStateOf(0)
 
+    var shellMode by mutableStateOf(Shell.Mode.NONE)
+    var message by mutableStateOf("")
+    var busyPkg by mutableStateOf<String?>(null)
+    var boostRunning by mutableStateOf(false)
+    var boostResult by mutableStateOf("")
+
     @Volatile
     private var cancelJunk = false
+
+    fun refreshMode() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val m = Shell.mode()
+            withContext(Dispatchers.Main) { shellMode = m }
+        }
+    }
+
+    fun requestShizuku() {
+        if (!Shell.shizukuRunning()) {
+            message = "Shizuku is not running. Install Shizuku, start it (wireless debugging or root), then try again."
+            return
+        }
+        Shell.requestShizuku()
+    }
+
+    fun tryRoot() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = Shell.tryRoot()
+            withContext(Dispatchers.Main) {
+                shellMode = Shell.mode()
+                message = if (ok) "Root access OK." else "Root not available."
+            }
+        }
+    }
+
+    /** allowed=false blocks the app's boot receivers so it no longer auto-starts. */
+    fun setStartupAllowed(row: AppRow, allowed: Boolean) {
+        if (Shell.mode() == Shell.Mode.NONE) {
+            message = "Turn on Control access (Overview tab: Shizuku or root) to switch startup on/off."
+            return
+        }
+        if (busyPkg != null) return
+        busyPkg = row.pkg
+        viewModelScope.launch(Dispatchers.IO) {
+            var msg = ""
+            var blocked = row.bootBlocked
+            try {
+                val verb = if (allowed) "enable" else "disable"
+                val cmd = row.bootClasses.joinToString("; ") { "pm $verb ${Shell.q(row.pkg + "/" + it)}" } +
+                    (if (!allowed) "; am force-stop ${Shell.q(row.pkg)}" else "")
+                Shell.run(cmd)
+                blocked = Scanner.isBootBlocked(getApplication<Application>().packageManager, row.pkg, row.bootClasses)
+                msg = if (!allowed && blocked) "${row.label}: will no longer start at boot."
+                else if (allowed && !blocked) "${row.label}: allowed to start at boot."
+                else "Android refused to change ${row.label} (protected app?)."
+            } catch (t: Throwable) {
+                msg = "Failed: ${t.message}"
+            }
+            withContext(Dispatchers.Main) {
+                apps = apps.map { if (it.pkg == row.pkg) it.copy(bootBlocked = blocked) else it }
+                message = msg
+                busyPkg = null
+            }
+        }
+    }
+
+    fun boost() {
+        if (boostRunning) return
+        boostRunning = true
+        boostResult = ""
+        val list = apps
+        viewModelScope.launch(Dispatchers.Default) {
+            var r: String
+            try {
+                r = Boost.run(getApplication<Application>(), list)
+            } catch (t: Throwable) {
+                r = "Boost failed: ${t.message}"
+            }
+            withContext(Dispatchers.Main) {
+                boostResult = r
+                boostRunning = false
+            }
+            scanApps()
+        }
+    }
 
     fun scanApps() {
         if (scanningApps) return
