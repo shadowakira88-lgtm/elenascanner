@@ -20,7 +20,7 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w412dp-h1700dp-xhdpi")
+@Config(sdk = [29], application = Application::class, qualifiers = "w412dp-h1700dp-xhdpi")
 class Shots {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val gb = 1024L * 1024 * 1024
