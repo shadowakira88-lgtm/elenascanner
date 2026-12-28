@@ -74,8 +74,9 @@ fun fmtBytes(b: Long): String {
     val kb = b / 1024.0
     if (kb < 1024) return String.format("%.0f KB", kb)
     val mb = kb / 1024.0
-    if (mb < 1024) return String.format("%.1f MB", mb)
-    return String.format("%.2f GB", mb / 1024.0)
+    if (mb < 1024) return String.format(if (mb >= 100) "%.0f MB" else "%.1f MB", mb)
+    val gb = mb / 1024.0
+    return String.format(if (gb >= 100) "%.0f GB" else if (gb >= 10) "%.1f GB" else "%.2f GB", gb)
 }
 
 fun fmtDuration(ms: Long): String {
