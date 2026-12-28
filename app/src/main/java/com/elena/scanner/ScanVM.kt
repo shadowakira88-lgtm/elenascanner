@@ -63,7 +63,7 @@ class ScanVM(app: Application) : AndroidViewModel(app) {
     /** allowed=false blocks the app's boot receivers so it no longer auto-starts. */
     fun setStartupAllowed(row: AppRow, allowed: Boolean) {
         if (Shell.mode() == Shell.Mode.NONE) {
-            message = "Turn on Control access (Overview tab: Shizuku or root) to switch startup on/off."
+            message = "Set up Startup control on the Overview tab first (Shizuku or root)."
             return
         }
         if (busyPkg != null) return
@@ -101,7 +101,7 @@ class ScanVM(app: Application) : AndroidViewModel(app) {
             try {
                 r = Boost.run(getApplication<Application>(), list)
             } catch (t: Throwable) {
-                r = "Boost failed: ${t.message}"
+                r = "Could not free RAM: ${t.message}"
             }
             withContext(Dispatchers.Main) {
                 boostResult = r
@@ -134,7 +134,7 @@ class ScanVM(app: Application) : AndroidViewModel(app) {
     fun scanJunk() {
         if (scanningJunk) return
         if (!Scanner.hasStorageAccess(getApplication<Application>())) {
-            error = "Grant 'All files access' first (Overview tab)."
+            error = "Allow All files on the Overview tab first."
             return
         }
         scanningJunk = true

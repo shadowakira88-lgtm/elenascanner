@@ -11,38 +11,30 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings as SettingsIcon
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -54,11 +46,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -68,13 +66,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Teal = Color(0xFF4FD1C5)
-private val Orange = Color(0xFFF6AD55)
-private val Red = Color(0xFFFC8181)
-private val Bg = Color(0xFF0F1B2D)
-private val Surf = Color(0xFF17283F)
-private val Dim = Color(0xFF9FB3C8)
-
 class MainActivity : ComponentActivity() {
     private var vmRef: ScanVM? = null
 
@@ -83,9 +74,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = Teal, onPrimary = Color(0xFF05201D),
-                    background = Bg, surface = Surf, onSurface = Color(0xFFE6EEF7),
-                    onBackground = Color(0xFFE6EEF7), secondary = Orange
+                    primary = C.Accent, onPrimary = C.OnAccent,
+                    background = C.Bg, surface = C.Card, onSurface = C.Text,
+                    onBackground = C.Text, secondary = C.Warm
                 )
             ) {
                 val vm: ScanVM = viewModel()
@@ -106,12 +97,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val title: String, val icon: ImageVector) {
-    Overview("Overview", Icons.Default.Home),
-    Startup("Startup", Icons.Default.SettingsIcon),
-    Heat("Heat", Icons.Default.Warning),
-    Junk("Junk", Icons.Default.Delete),
-    Share("Share", Icons.Default.Share)
+private enum class Tab(val title: String, @DrawableRes val icon: Int) {
+    Overview("Overview", R.drawable.ic_gauge),
+    Startup("Startup", R.drawable.ic_power),
+    Heat("Heat", R.drawable.ic_thermometer),
+    Junk("Junk", R.drawable.ic_hard_drive),
+    Share("Share", R.drawable.ic_share)
 }
 
 @Composable
@@ -125,21 +116,31 @@ private fun AppRoot(vm: ScanVM) {
         }
     }
     Scaffold(
-        containerColor = Bg,
+        containerColor = C.Bg,
         bottomBar = {
-            NavigationBar(containerColor = Surf) {
-                Tab.values().forEachIndexed { i, t ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(t.icon, contentDescription = t.title) },
-                        label = { Text(t.title, fontSize = 11.sp) }
-                    )
+            Column(Modifier.background(C.Deep).navigationBarsPadding()) {
+                HorizontalDivider(thickness = 1.dp, color = C.Line)
+                Row(Modifier.fillMaxWidth()) {
+                    Tab.values().forEachIndexed { i, t ->
+                        val on = tab == i
+                        Column(
+                            Modifier.weight(1f)
+                                .selectable(selected = on, role = Role.Tab, onClick = { tab = i })
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                painterResource(t.icon), contentDescription = null,
+                                tint = if (on) C.Accent else C.Muted, modifier = Modifier.size(24.dp)
+                            )
+                            Text(t.title, style = S.Tab, color = if (on) C.Text else C.Muted, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
                 }
             }
         }
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize().background(Bg).statusBarsPadding()) {
+        Box(Modifier.padding(pad).fillMaxSize()) {
             when (Tab.values()[tab]) {
                 Tab.Overview -> OverviewScreen(vm)
                 Tab.Startup -> StartupScreen(vm)
@@ -154,50 +155,27 @@ private fun AppRoot(vm: ScanVM) {
 // ---------- shared bits ----------
 
 @Composable
-private fun Title(text: String, sub: String? = null) {
-    Column(Modifier.padding(bottom = 4.dp)) {
-        Text(text, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        if (sub != null) Text(sub, fontSize = 13.sp, color = Dim)
-    }
-}
-
-@Composable
-private fun Section(text: String) {
-    Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Teal, modifier = Modifier.padding(top = 10.dp))
-}
-
-@Composable
-private fun Box2(content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Surf),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) { Column(Modifier.padding(12.dp)) { content() } }
-}
-
-@Composable
-private fun Pill(text: String, color: Color) {
-    Text(
-        text, color = Color(0xFF0F1B2D), fontSize = 11.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.background(color, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp)
+private fun ScreenList(content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
+        modifier = Modifier.fillMaxSize(),
+        content = content
     )
 }
 
-private fun sevColor(s: Severity) = when (s) {
-    Severity.HIGH -> Red
-    Severity.WARN -> Orange
-    Severity.INFO -> Teal
-}
-
 @Composable
-private fun FindingCard(f: Finding) {
-    Box2 {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Pill(f.severity.name, sevColor(f.severity))
-            Spacer(Modifier.padding(4.dp))
-            Text(f.title, fontWeight = FontWeight.SemiBold, color = Color.White)
+private fun FindingRow(f: Finding) {
+    val dot = when (f.severity) {
+        Severity.HIGH -> C.Hot
+        Severity.WARN -> C.Warm
+        Severity.INFO -> C.Muted
+    }
+    Row(Modifier.fillMaxWidth().hairline().padding(vertical = 12.dp)) {
+        Box(Modifier.padding(top = 6.dp, end = 12.dp).size(8.dp).background(dot, CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text(f.title, style = S.Head)
+            Text(caption(f.detail), style = S.Body)
         }
-        Text(f.detail, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -211,39 +189,99 @@ private fun openAppSettings(ctx: Context, pkg: String) {
     }
 }
 
+private fun startupSummary(a: AppRow): String {
+    if (a.bootBlocked) return "Blocked by you"
+    val parts = ArrayList<String>()
+    if (a.bootReceiver) parts.add("starts at boot")
+    if (a.fgServiceRunningNow) parts.add("running now")
+    if (a.startedAfterBoot) parts.add("active in first 10 min")
+    return summary(parts, a)
+}
+
+private fun heatSummary(a: AppRow): String {
+    val parts = ArrayList<String>()
+    if (a.fgServiceRunningNow) parts.add("running now")
+    if (a.fgServiceMs24h > 0) parts.add("${fmtDuration(a.fgServiceMs24h)} in background, last 24h")
+    if (a.unrestricted) parts.add("no battery limit")
+    if (a.accessibility) parts.add("accessibility service")
+    if (a.notifListener) parts.add("reads notifications")
+    return summary(parts, a)
+}
+
+private fun summary(parts: List<String>, a: AppRow): String =
+    if (parts.isEmpty()) a.reasons.firstOrNull() ?: a.pkg
+    else parts.take(2).joinToString(", ").replaceFirstChar { it.uppercase() }
+
+/** One line per app. Tapping it opens the reasons, size and the settings button. */
 @Composable
-private fun AppCard(a: AppRow, onToggle: ((Boolean) -> Unit)? = null, busy: Boolean = false) {
+private fun AppLine(a: AppRow, summary: String, onToggle: ((Boolean) -> Unit)? = null, busy: Boolean = false) {
     val ctx = LocalContext.current
-    Box2 {
+    var open by remember(a.pkg) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().hairline()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(a.label, fontWeight = FontWeight.SemiBold, color = Color.White)
-                Text(a.pkg, fontSize = 11.sp, color = Dim)
-            }
-            Pill("score ${a.score}", if (a.score >= 50) Red else if (a.score >= 25) Orange else Teal)
-        }
-        if (onToggle != null && a.bootClasses.isNotEmpty() && !a.isSystem) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Row(
+                Modifier.weight(1f)
+                    .clickable(onClickLabel = if (open) "Hide details" else "Show details") { open = !open }
+                    .padding(top = 12.dp, bottom = 12.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    if (a.bootBlocked) "Start at boot: BLOCKED" else "Start at boot: allowed",
-                    color = if (a.bootBlocked) Teal else Orange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
+                    "${a.score}", style = S.Figure, textAlign = TextAlign.End, maxLines = 1,
+                    color = if (a.score >= 50) C.Hot else if (a.score >= 25) C.Warm else C.Text2,
+                    modifier = Modifier.widthIn(min = 36.dp)
                 )
-                Switch(checked = !a.bootBlocked, enabled = !busy, onCheckedChange = { onToggle(it) })
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Text(a.label, style = S.Head, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(summary, style = S.Body, maxLines = if (open) 4 else 1, overflow = TextOverflow.Ellipsis)
+                }
             }
+            if (onToggle != null && a.bootClasses.isNotEmpty() && !a.isSystem)
+                BootSwitch(checked = !a.bootBlocked, enabled = !busy, onChange = onToggle)
         }
-        a.reasons.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFFD0DCE8), modifier = Modifier.padding(top = 2.dp)) }
-        if (a.totalBytes > 0) Text(
-            "Size ${fmtBytes(a.totalBytes)} (cache ${fmtBytes(a.cacheBytes)})",
-            fontSize = 11.sp, color = Dim, modifier = Modifier.padding(top = 2.dp)
-        )
-        OutlinedButton(onClick = { openAppSettings(ctx, a.pkg) }, modifier = Modifier.padding(top = 6.dp)) {
-            Text("Open app settings (stop / disable / clear cache)", fontSize = 12.sp)
+        if (open) Column(Modifier.fillMaxWidth().padding(start = 52.dp, bottom = 16.dp)) {
+            a.reasons.forEach { Text(it, style = S.Body, color = C.Text) }
+            if (a.totalBytes > 0)
+                Text("${fmtBytes(a.totalBytes)} in total, ${fmtBytes(a.cacheBytes)} of it cache", style = S.Body)
+            Text(a.pkg, style = S.Axis, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            QuietButton("Open app settings", { openAppSettings(ctx, a.pkg) }, small = true)
         }
     }
 }
 
+@Composable
+private fun SmallReading(label: String, free: Long, total: Long, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = S.Body)
+        Text(
+            buildAnnotatedString {
+                append(fmtBytes(free))
+                withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = C.Text2)) { append(" of ${fmtBytes(total)}") }
+            },
+            style = S.Figure, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp)
+        )
+        Ruler(free.toFloat() / total.coerceAtLeast(1), height = 8.dp)
+    }
+}
+
 // ---------- Overview ----------
+
+private fun requestAllFiles(ctx: Context) {
+    if (Build.VERSION.SDK_INT >= 30) {
+        try {
+            ctx.startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Throwable) {
+            ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    } else {
+        (ctx as? ComponentActivity)?.requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), 1)
+    }
+}
+
+@Composable
+private fun Allowed(text: String = "Allowed") = Text(text, style = S.Body, color = C.Accent)
 
 @Composable
 private fun OverviewScreen(vm: ScanVM) {
@@ -253,154 +291,152 @@ private fun OverviewScreen(vm: ScanVM) {
     val storage = remember(tick) { Scanner.hasStorageAccess(ctx) }
     val d = vm.device
     val findings = remember(vm.device, vm.apps, vm.junk) { Report.findings(vm.device, vm.apps, vm.junk) }
+    val scanning = vm.scanningApps || vm.scanningJunk
+    var setup by remember { mutableStateOf(false) }
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item { Title("ElenaScanner", "Finds why your phone boots slowly, runs hot and fills up") }
-
+    ScreenList {
+        item { ScreenHeader("Overview", if (d != null) "Up ${fmtDuration(d.uptimeMs)}" else "") }
         item {
-            Box2 {
-                Button(
-                    onClick = { vm.boost() },
-                    enabled = !vm.boostRunning && !vm.scanningApps,
-                    modifier = Modifier.fillMaxWidth().height(56.dp)
-                ) { Text(if (vm.boostRunning) "Boosting..." else "BOOST — free RAM & cache", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                if (vm.boostRunning) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
-                if (vm.boostResult.isNotEmpty()) Text(vm.boostResult, color = Color(0xFFD0DCE8), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-            }
-        }
-
-        item {
-            Box2 {
-                val modeText = when (vm.shellMode) {
-                    Shell.Mode.SHIZUKU -> "ON (Shizuku)"
-                    Shell.Mode.ROOT -> "ON (root)"
-                    Shell.Mode.NONE -> "OFF"
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Control access", fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Needed to block apps from starting at boot and to clear other apps' cache", fontSize = 11.sp, color = Dim)
+            Panel {
+                if (d == null) Text(if (vm.scanningApps) "Reading the phone" else "No reading yet", style = S.Body)
+                else {
+                    TemperatureReading(d.batteryTempC)
+                    HorizontalDivider(Modifier.padding(top = 20.dp, bottom = 16.dp), thickness = 1.dp, color = C.Line)
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        SmallReading("RAM free", d.ramAvail, d.ramTotal, Modifier.weight(1f))
+                        SmallReading("Storage free", d.storageFree, d.storageTotal, Modifier.weight(1f))
                     }
-                    Pill(modeText, if (vm.shellMode == Shell.Mode.NONE) Orange else Teal)
-                }
-                if (vm.shellMode == Shell.Mode.NONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Button(onClick = { vm.requestShizuku() }) { Text("Use Shizuku", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { vm.tryRoot() }) { Text("Try root", fontSize = 12.sp) }
                 }
             }
         }
-
         item {
-            Box2 {
-                Text("Step 1 — permissions", fontWeight = FontWeight.SemiBold, color = Color.White)
-                Text(
-                    "Android hides this data unless you allow it. Nothing leaves your phone unless you press Share.",
-                    fontSize = 12.sp, color = Dim
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(if (scanning) "Scanning" else "Scan phone", { vm.scanAll() }, Modifier.weight(1.6f), enabled = !scanning)
+                QuietButton(
+                    if (vm.boostRunning) "Working" else "Free RAM", { vm.boost() }, Modifier.weight(1f),
+                    enabled = !vm.boostRunning && !vm.scanningApps
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Usage access", color = Color.White)
-                        Text("Background activity, boot activity, app sizes", fontSize = 11.sp, color = Dim)
-                    }
-                    if (usage) Pill("ON", Teal) else Button(onClick = {
-                        ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }) { Text("Allow") }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("All files access", color = Color.White)
-                        Text("Junk, large and duplicate file scan", fontSize = 11.sp, color = Dim)
-                    }
-                    if (storage) Pill("ON", Teal) else Button(onClick = {
-                        if (Build.VERSION.SDK_INT >= 30) {
-                            try {
-                                ctx.startActivity(
-                                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            } catch (_: Throwable) {
-                                ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }
-                        } else {
-                            (ctx as? ComponentActivity)?.requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), 1)
-                        }
-                    }) { Text("Allow") }
-                }
             }
+            if (scanning || vm.boostRunning) Progress()
+            if (vm.shellMode != Shell.Mode.NONE)
+                Text("Free RAM also clears app caches while Startup control is on", style = S.Body, modifier = Modifier.padding(top = 8.dp))
+            if (vm.boostResult.isNotEmpty())
+                Text(vm.boostResult, style = S.Body, color = C.Text, modifier = Modifier.padding(top = 12.dp))
+            if (vm.error.isNotEmpty())
+                Text(vm.error, style = S.Body, color = C.Hot, modifier = Modifier.padding(top = 8.dp))
         }
 
+        if (d != null) {
+            item { SectionHeader("Findings", "${findings.size}") }
+            items(findings) { FindingRow(it) }
+        }
+
+        item { SectionHeader("Access") }
         item {
-            Button(onClick = { vm.scanAll() }, enabled = !vm.scanningApps && !vm.scanningJunk, modifier = Modifier.fillMaxWidth()) {
-                Text(if (vm.scanningApps || vm.scanningJunk) "Scanning..." else "Step 2 — Scan everything")
+            ActionRow("Usage", "Background activity, boot activity and app sizes") {
+                if (usage) Allowed() else QuietButton("Allow", {
+                    ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }, small = true)
             }
-            if (vm.scanningApps || vm.scanningJunk) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
-            if (vm.error.isNotEmpty()) Text(vm.error, color = Red, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            ActionRow("All files", "Junk, large and duplicate files") {
+                if (storage) Allowed() else QuietButton("Allow", { requestAllFiles(ctx) }, small = true)
+            }
+            ActionRow("Startup control", "Blocks apps at boot and clears other apps' cache, needs Shizuku or root") {
+                when (vm.shellMode) {
+                    Shell.Mode.SHIZUKU -> Allowed("On, Shizuku")
+                    Shell.Mode.ROOT -> Allowed("On, root")
+                    Shell.Mode.NONE -> QuietButton(if (setup) "Close" else "Set up", { setup = !setup }, small = true)
+                }
+            }
+            if (setup && vm.shellMode == Shell.Mode.NONE)
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuietButton("Use Shizuku", { vm.requestShizuku() }, Modifier.weight(1f))
+                    QuietButton("Try root", { vm.tryRoot() }, Modifier.weight(1f))
+                }
+            Text(
+                "Android hides this data until you allow it. Scan results stay on the phone unless you share them.",
+                style = S.Body, modifier = Modifier.padding(top = 12.dp)
+            )
         }
 
-        if (d != null) item {
-            Box2 {
-                Text(d.model, fontWeight = FontWeight.SemiBold, color = Color.White)
-                Text("${d.androidVersion} • up ${fmtDuration(d.uptimeMs)}", fontSize = 12.sp, color = Dim)
-                Spacer(Modifier.height(6.dp))
-                Text("RAM free ${fmtBytes(d.ramAvail)} / ${fmtBytes(d.ramTotal)}", color = Color.White, fontSize = 13.sp)
-                Text("Storage free ${fmtBytes(d.storageFree)} / ${fmtBytes(d.storageTotal)}", color = Color.White, fontSize = 13.sp)
-                Text("Battery ${d.batteryPct}% • ${d.batteryTempC} °C", color = Color.White, fontSize = 13.sp)
-                Text("Apps: ${d.userApps} user, ${d.systemApps} system", color = Color.White, fontSize = 13.sp)
+        if (d != null) {
+            item { SectionHeader("Phone") }
+            item {
+                ValueRow("Model", d.model)
+                ValueRow("System", d.androidVersion)
+                ValueRow("Battery", "${d.batteryPct}%" + if (d.charging) ", charging" else "")
+                ValueRow("User apps", "${d.userApps}")
+                ValueRow("System apps", "${d.systemApps}")
             }
         }
-
-        item { Section("Findings") }
-        items(findings) { FindingCard(it) }
-        item { Spacer(Modifier.height(8.dp)) }
     }
 }
 
 // ---------- Startup ----------
 
 @Composable
-private fun StartupScreen(vm: ScanVM) {
-    var showSystem by remember { mutableStateOf(false) }
-    var onlyBoot by remember { mutableStateOf(true) }
-    val list = vm.apps.filter { (showSystem || !it.isSystem) && (!onlyBoot || it.bootReceiver || it.startedAfterBoot) }
-        .filter { it.score > 0 || it.bootBlocked }
+private fun Segments(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp).background(C.Card, RoundedCornerShape(10.dp)).padding(4.dp)) {
+        options.forEachIndexed { i, t ->
+            val on = i == selected
+            Text(
+                t, style = S.Body, fontSize = 14.sp, color = if (on) C.Text else C.Text2, textAlign = TextAlign.Center, maxLines = 1,
+                modifier = Modifier.weight(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (on) C.Raised else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                    .padding(vertical = 12.dp)
+            )
+        }
+    }
+}
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item {
-            Title("Slow startup", "Apps that launch at boot and compete for CPU, RAM and storage")
+@Composable
+private fun StartupScreen(vm: ScanVM) {
+    val ctx = LocalContext.current
+    var filter by remember { mutableIntStateOf(0) }
+    val d = vm.device
+    val list = vm.apps.filter {
+        when (filter) {
+            0 -> !it.isSystem && (it.bootReceiver || it.startedAfterBoot)
+            1 -> !it.isSystem
+            else -> it.isSystem
         }
+    }.filter { it.score > 0 || it.bootBlocked }
+    val atBoot = vm.apps.count { it.bootReceiver && !it.bootBlocked && !it.isSystem }
+    val blocked = vm.apps.count { it.bootBlocked }
+
+    ScreenList {
         item {
-            val d = vm.device
-            if (d != null) Box2 {
-                val df = SimpleDateFormat("EEE d MMM, HH:mm", Locale.US)
-                Text("Last boot: ${df.format(Date(d.bootTimeMs))}", color = Color.White)
-                Text("${vm.apps.count { it.bootReceiver && !it.bootBlocked && !it.isSystem }} user apps start at boot, ${vm.apps.count { it.bootBlocked }} blocked by you.", color = Dim, fontSize = 13.sp)
-                if (!Scanner.hasUsageAccess(LocalContext.current))
-                    Text("Allow Usage access (Overview tab) to also see which apps were really active right after boot.", color = Orange, fontSize = 12.sp)
+            ScreenHeader("Startup", if (d != null) "Booted " + SimpleDateFormat("EEE HH:mm", Locale.US).format(Date(d.bootTimeMs)) else "")
+        }
+        if (d != null) item {
+            Panel {
+                Reading("Apps that start at boot", "$atBoot", state = if (blocked > 0) "$blocked blocked by you" else "")
+                Ruler(atBoot.toFloat() / d.userApps.coerceAtLeast(1))
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text("0", style = S.Axis, modifier = Modifier.weight(1f))
+                    Text("${d.userApps} apps", style = S.Axis)
+                }
             }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Only boot-related", color = Color.White, modifier = Modifier.weight(1f))
-                Switch(checked = onlyBoot, onCheckedChange = { onlyBoot = it })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Show system apps", color = Color.White, modifier = Modifier.weight(1f))
-                Switch(checked = showSystem, onCheckedChange = { showSystem = it })
-            }
+            Segments(listOf("Boot apps", "All apps", "System"), filter) { filter = it }
+            if (vm.scanningApps) Progress()
+            if (!Scanner.hasUsageAccess(ctx))
+                Text("Allow Usage on the Overview tab to see which apps were active right after boot", style = S.Body, color = C.Warm, modifier = Modifier.padding(top = 12.dp))
         }
-        if (vm.scanningApps) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        item { SectionHeader("Highest score first", "${list.size}") }
         items(list.take(80), key = { it.pkg }) { a ->
-            AppCard(a, onToggle = { allowed -> vm.setStartupAllowed(a, allowed) }, busy = vm.busyPkg != null)
+            AppLine(a, startupSummary(a), onToggle = { allowed -> vm.setStartupAllowed(a, allowed) }, busy = vm.busyPkg != null)
         }
-        if (list.isEmpty() && !vm.scanningApps) item { Text("Nothing to show yet. Run a scan from the Overview tab.", color = Dim) }
+        item {
+            Text(
+                if (list.isEmpty() && !vm.scanningApps) "No apps here. Scan the phone from the Overview tab."
+                else "Switch off to stop an app starting at boot. Tap an app for reasons, size and settings.",
+                style = S.Body, modifier = Modifier.padding(top = 12.dp)
+            )
+        }
     }
 }
 
@@ -408,63 +444,58 @@ private fun StartupScreen(vm: ScanVM) {
 
 @Composable
 private fun HeatScreen(vm: ScanVM) {
+    val ctx = LocalContext.current
     val d = vm.device
     val suspects = vm.apps.filter { !it.isSystem && (it.fgServiceMs24h > 0 || it.fgServiceRunningNow || it.unrestricted || it.accessibility || it.notifListener) }
         .sortedByDescending { it.score }
     val screenTop = vm.apps.filter { it.fgUsedMs24h > 0 }.sortedByDescending { it.fgUsedMs24h }.take(5)
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item { Title("Heat & background apps", "Why the phone is warm even after you closed everything") }
+    ScreenList {
+        item { ScreenHeader("Heat", if (d != null) "Battery ${d.batteryPct}%" else "") }
         if (d != null) item {
-            Box2 {
-                val c = if (d.batteryTempC >= 43) Red else if (d.batteryTempC >= 38) Orange else Teal
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${d.batteryTempC} °C", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = c, modifier = Modifier.weight(1f))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("Battery ${d.batteryPct}%${if (d.charging) " ⚡" else ""}", color = Color.White, fontSize = 13.sp)
-                        Text("Thermal: ${Report.thermalName(d.thermalStatus)}", color = Dim, fontSize = 13.sp)
-                    }
+            Panel {
+                TemperatureReading(d.batteryTempC)
+                HorizontalDivider(Modifier.padding(top = 20.dp, bottom = 16.dp), thickness = 1.dp, color = C.Line)
+                Row {
+                    Text("Slowed down by heat", style = S.Body, modifier = Modifier.weight(1f))
+                    Text(Report.thermalName(d.thermalStatus), style = S.Value, color = if (d.thermalStatus >= 2) C.Hot else C.Text)
                 }
-                if (d.thermalZones.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    d.thermalZones.take(14).forEach {
-                        Text("${it.first}: ${"%.1f".format(it.second)} °C", fontSize = 12.sp, color = Dim, fontFamily = FontFamily.Monospace)
-                    }
-                } else Text("Per-sensor temperatures are not readable on this phone.", fontSize = 12.sp, color = Dim)
+                Row(Modifier.padding(top = 8.dp)) {
+                    Text("Charging", style = S.Body, modifier = Modifier.weight(1f))
+                    Text(if (d.charging) "Yes" else "No", style = S.Value)
+                }
             }
         }
         item {
-            OutlinedButton(onClick = { vm.scanApps() }, enabled = !vm.scanningApps) { Text("Refresh now") }
+            QuietButton(if (vm.scanningApps) "Reading" else "Read again", { vm.scanApps() }, Modifier.fillMaxWidth().padding(top = 12.dp), enabled = !vm.scanningApps)
+            if (vm.scanningApps) Progress()
         }
-        item { Section("Apps that keep working in the background") }
+        if (d != null) {
+            item { SectionHeader("Sensors") }
+            item {
+                if (d.thermalZones.isEmpty())
+                    Text("This phone does not let apps read its sensors", style = S.Body, modifier = Modifier.padding(top = 12.dp))
+                else d.thermalZones.take(14).forEach { ValueRow(it.first, "%.1f °C".format(it.second)) }
+            }
+        }
+        item { SectionHeader("Working in the background", if (suspects.isEmpty()) "" else "${suspects.size}") }
         if (suspects.isEmpty()) item {
             Text(
-                if (Scanner.hasUsageAccess(LocalContext.current)) "No heavy background app found." else "Allow Usage access on the Overview tab to detect background services.",
-                color = Dim
+                if (Scanner.hasUsageAccess(ctx)) "No heavy background app found" else "Allow Usage on the Overview tab to detect background services",
+                style = S.Body, modifier = Modifier.padding(top = 12.dp)
             )
         }
-        items(suspects.take(40), key = { it.pkg }) { AppCard(it) }
+        items(suspects.take(40), key = { it.pkg }) { AppLine(it, heatSummary(it)) }
         if (screenTop.isNotEmpty()) {
-            item { Section("Most used on screen (last 24h)") }
-            items(screenTop, key = { "s" + it.pkg }) {
-                Box2 { Text("${it.label} — ${fmtDuration(it.fgUsedMs24h)}", color = Color.White) }
-            }
+            item { SectionHeader("Most used on screen", "Last 24h") }
+            items(screenTop, key = { "s" + it.pkg }) { ValueRow(it.label, fmtDuration(it.fgUsedMs24h)) }
         }
+        item { SectionHeader("What to do") }
         item {
-            Box2 {
-                Text("What to do", fontWeight = FontWeight.SemiBold, color = Color.White)
-                Text(
-                    "• Open an app's settings → Battery → set to Restricted.\n" +
-                        "• Disable accessibility/notification access you don't need.\n" +
-                        "• Force stop apps with a running foreground service, or uninstall them.\n" +
-                        "• Heat while charging + using the phone is normal; heat while idle is not.",
-                    color = Dim, fontSize = 13.sp
-                )
-            }
+            ActionRow("Restrict the app", "Open its settings, then Battery, then Restricted")
+            ActionRow("Remove special access", "Turn off accessibility and notification access you do not need")
+            ActionRow("Stop it", "Force stop or uninstall apps that are always running")
+            ActionRow("Know what is normal", "Heat while charging and using the phone is normal, heat while idle is not")
         }
     }
 }
@@ -472,92 +503,99 @@ private fun HeatScreen(vm: ScanVM) {
 // ---------- Junk ----------
 
 @Composable
-private fun FileLine(f: FileItem) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(f.path.removePrefix("/storage/emulated/0/"), color = Color(0xFFD0DCE8), fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text(fmtBytes(f.size), color = Orange, fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp))
+private fun FileRow(f: FileItem) {
+    val path = f.path.removePrefix("/storage/emulated/0/")
+    val folder = path.substringBeforeLast('/', "")
+    Row(Modifier.fillMaxWidth().hairline().padding(vertical = 12.dp)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(path.substringAfterLast('/'), style = S.Body, color = C.Text)
+            if (folder.isNotEmpty()) Text(folder, style = S.Tab, color = C.Text2)
+        }
+        Text(fmtBytes(f.size), style = S.Value)
     }
 }
 
 @Composable
-private fun JunkSection(title: String, items: List<FileItem>, extra: String = "") {
-    if (items.isEmpty()) return
-    Box2 {
-        Text(title, fontWeight = FontWeight.SemiBold, color = Color.White)
-        if (extra.isNotEmpty()) Text(extra, color = Dim, fontSize = 12.sp)
-        Spacer(Modifier.height(4.dp))
-        items.take(15).forEach { FileLine(it) }
-        if (items.size > 15) Text("+ ${items.size - 15} more in the report", color = Dim, fontSize = 11.sp)
-    }
+private fun FileSection(title: String, files: List<FileItem>) {
+    if (files.isEmpty()) return
+    var all by remember(files) { mutableStateOf(false) }
+    val shown = files.take(if (all) 15 else 5)
+    SectionHeader(title, "${files.size}")
+    shown.forEach { FileRow(it) }
+    val more = files.take(15).size - shown.size
+    if (more > 0) QuietButton("Show $more more", { all = true }, Modifier.padding(top = 12.dp), small = true)
+    else if (files.size > 15) Text("${files.size - 15} more in the report", style = S.Body, modifier = Modifier.padding(top = 12.dp))
 }
 
 @Composable
 private fun JunkScreen(vm: ScanVM) {
     val ctx = LocalContext.current
     val j = vm.junk
+    val d = vm.device
     val storage = Scanner.hasStorageAccess(ctx)
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item { Title("Junk & big files", "Temp files, caches, leftover installers, duplicates, huge files") }
-        item {
-            if (!storage) Text("Allow 'All files access' on the Overview tab first.", color = Orange)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.scanJunk() }, enabled = !vm.scanningJunk && storage) {
-                    Text(if (vm.scanningJunk) "Scanning..." else "Scan files")
+    val cacheApps = vm.apps.filter { it.cacheBytes > 20L * 1024 * 1024 }.sortedByDescending { it.cacheBytes }.take(15)
+
+    ScreenList {
+        item { ScreenHeader("Junk") }
+        if (d != null) item {
+            Panel {
+                val (n, u) = splitBytes(d.storageFree)
+                Reading("Storage free", n, u)
+                Ruler(d.storageFree.toFloat() / d.storageTotal.coerceAtLeast(1))
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text("0", style = S.Axis, modifier = Modifier.weight(1f))
+                    Text(fmtBytes(d.storageTotal), style = S.Axis)
                 }
-                if (vm.scanningJunk) OutlinedButton(onClick = { vm.stopJunk() }) { Text("Stop") }
             }
+        }
+        item {
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(if (vm.scanningJunk) "Scanning" else "Scan files", { vm.scanJunk() }, Modifier.weight(1.6f), enabled = !vm.scanningJunk && storage)
+                if (vm.scanningJunk) QuietButton("Stop", { vm.stopJunk() }, Modifier.weight(1f))
+            }
+            if (!storage) Text("Allow All files on the Overview tab first", style = S.Body, color = C.Warm, modifier = Modifier.padding(top = 8.dp))
             if (vm.scanningJunk) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
-                Text(vm.junkProgress, fontSize = 11.sp, color = Dim, maxLines = 2)
+                Progress()
+                Text(vm.junkProgress, style = S.Axis, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
             }
-            if (vm.error.isNotEmpty()) Text(vm.error, color = Red, fontSize = 12.sp)
+            if (vm.error.isNotEmpty()) Text(vm.error, style = S.Body, color = C.Hot, modifier = Modifier.padding(top = 8.dp))
+            Text("This tab only reads files. You decide what to delete.", style = S.Body, modifier = Modifier.padding(top = 8.dp))
         }
         if (j != null) {
+            item { SectionHeader("Found", "${j.scannedFiles} files, ${j.durationMs / 1000}s") }
             item {
-                Box2 {
-                    Text("Scanned ${j.scannedFiles} files (${fmtBytes(j.scannedBytes)}) in ${j.durationMs / 1000}s", color = Color.White, fontSize = 13.sp)
-                    Text("Temp/log/backup files: ${fmtBytes(j.junkFilesBytes)}", color = Dim, fontSize = 13.sp)
-                    Text("Cache/thumbnail folders: ${fmtBytes(j.junkDirs.sumOf { it.size })}", color = Dim, fontSize = 13.sp)
-                    Text("Likely duplicate waste: ${fmtBytes(j.dupWaste)}", color = Dim, fontSize = 13.sp)
-                    Text("Leftover APKs: ${fmtBytes(j.apkLeft.sumOf { it.size })}", color = Dim, fontSize = 13.sp)
-                    Text("Empty folders: ${j.emptyDirs}", color = Dim, fontSize = 13.sp)
-                    if (j.timedOut) Text("Time limit reached — result is partial.", color = Orange, fontSize = 12.sp)
-                }
+                ValueRow("Scanned", fmtBytes(j.scannedBytes))
+                ValueRow("Temp, log and backup files", fmtBytes(j.junkFilesBytes))
+                ValueRow("Cache and thumbnail folders", fmtBytes(j.junkDirs.sumOf { it.size }))
+                ValueRow("Likely duplicates", fmtBytes(j.dupWaste))
+                ValueRow("Leftover APK installers", fmtBytes(j.apkLeft.sumOf { it.size }))
+                ValueRow("Empty folders", "${j.emptyDirs}")
+                if (j.timedOut) Text("Time limit reached, so this result is partial", style = S.Body, color = C.Warm, modifier = Modifier.padding(top = 12.dp))
             }
-            item { JunkSection("Biggest folders", j.topFolders) }
-            item { JunkSection("Cache / thumbnail / temp folders", j.junkDirs) }
-            item { JunkSection("Largest files (50 MB+)", j.large) }
-            item { JunkSection("Temp / log / backup files", j.junkFiles) }
-            item { JunkSection("Leftover APK installers", j.apkLeft) }
-            item {
-                if (j.dupGroups.isNotEmpty()) Box2 {
-                    Text("Likely duplicates", fontWeight = FontWeight.SemiBold, color = Color.White)
-                    Spacer(Modifier.height(4.dp))
-                    j.dupGroups.take(8).forEach { g ->
-                        Text("${fmtBytes(g[0].size)} × ${g.size}", color = Orange, fontSize = 12.sp)
-                        g.take(3).forEach { Text(it.path.removePrefix("/storage/emulated/0/"), color = Color(0xFFD0DCE8), fontSize = 10.sp) }
+            item { FileSection("Biggest folders", j.topFolders) }
+            item { FileSection("Cache, thumbnail and temp folders", j.junkDirs) }
+            item { FileSection("Largest files, 50 MB and up", j.large) }
+            item { FileSection("Temp, log and backup files", j.junkFiles) }
+            item { FileSection("Leftover APK installers", j.apkLeft) }
+            if (j.dupGroups.isNotEmpty()) {
+                item { SectionHeader("Likely duplicates", "${j.dupGroups.size}") }
+                items(j.dupGroups.take(8)) { g ->
+                    Row(Modifier.fillMaxWidth().hairline().padding(vertical = 12.dp)) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            g.take(3).forEach { Text(it.path.removePrefix("/storage/emulated/0/"), style = S.Body, color = C.Text) }
+                        }
+                        Text("${fmtBytes(g[0].size)} × ${g.size}", style = S.Value)
                     }
                 }
             }
         }
-        val cacheApps = vm.apps.filter { it.cacheBytes > 20L * 1024 * 1024 }.sortedByDescending { it.cacheBytes }.take(15)
         if (cacheApps.isNotEmpty()) {
-            item { Section("Biggest app caches") }
+            item { SectionHeader("Biggest app caches") }
             items(cacheApps, key = { "c" + it.pkg }) {
-                Box2 {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${it.label} — cache ${fmtBytes(it.cacheBytes)}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                        OutlinedButton(onClick = { openAppSettings(ctx, it.pkg) }) { Text("Open", fontSize = 12.sp) }
-                    }
+                ActionRow(it.label, "${fmtBytes(it.cacheBytes)} of cache") {
+                    QuietButton("Open", { openAppSettings(ctx, it.pkg) }, small = true)
                 }
             }
-        }
-        item {
-            Text("ElenaScanner only reads files. It never deletes anything — you decide what to remove.", color = Dim, fontSize = 12.sp)
         }
     }
 }
@@ -592,57 +630,43 @@ private fun ShareScreen(vm: ScanVM) {
     val report = remember(vm.device, vm.apps, vm.junk, vm.permTick) { buildReport(vm, ctx) }
     val up = vm.update
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item { Title("Share with Elena", "Send the full report so Elena can analyse it") }
-        item {
-            Button(onClick = { shareFile(ctx, report) }, modifier = Modifier.fillMaxWidth()) { Text("Share report as file") }
-            OutlinedButton(onClick = { shareText(ctx, report) }, modifier = Modifier.fillMaxWidth()) { Text("Share report as text") }
-            OutlinedButton(onClick = {
-                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("ElenaScanner report", report))
-                Toast.makeText(ctx, "Report copied", Toast.LENGTH_SHORT).show()
-            }, modifier = Modifier.fillMaxWidth()) { Text("Copy report") }
-            Text(
-                "Tip: run the scans first (Overview), then share. Open the Elena chat and paste/attach the report.",
-                color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-        item {
-            Box2 {
-                Text("Preview", fontWeight = FontWeight.SemiBold, color = Color.White)
-                Text(report.take(2500), fontSize = 10.sp, color = Dim, fontFamily = FontFamily.Monospace)
-                if (report.length > 2500) Text("... (${report.length} characters in total)", fontSize = 10.sp, color = Dim)
-            }
-        }
+    fun copy(label: String, text: String, done: String) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(ctx, done, Toast.LENGTH_SHORT).show()
+    }
 
-        item { Section("Update ElenaScanner") }
+    ScreenList {
+        item { ScreenHeader("Share") }
         item {
-            Box2 {
-                Text("Installed: ${BuildConfig.VERSION_NAME}", color = Color.White)
-                if (up != null) Text("Latest: ${up.tag}", color = if (up.isNewer) Orange else Teal)
-                if (vm.updateMsg.isNotEmpty()) Text(vm.updateMsg, color = Dim, fontSize = 13.sp)
-                if (vm.updateBusy && vm.updateProgress > 0)
-                    LinearProgressIndicator(progress = { vm.updateProgress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    OutlinedButton(onClick = { vm.checkUpdate() }, enabled = !vm.updateBusy) { Text("Check for update") }
-                    if (up != null && up.isNewer) Button(onClick = { vm.downloadAndInstall() }, enabled = !vm.updateBusy) { Text("Update now") }
-                }
-                if (up != null && up.isNewer && up.notes.isNotBlank())
-                    Text(up.notes.take(400), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(6.dp))
-                Text("Direct APK link (works in any file manager or browser):", color = Dim, fontSize = 11.sp)
-                Text(Updater.DIRECT_LINK, color = Teal, fontSize = 11.sp)
-                OutlinedButton(onClick = {
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("APK link", Updater.DIRECT_LINK))
-                    Toast.makeText(ctx, "Link copied", Toast.LENGTH_SHORT).show()
-                }) { Text("Copy link", fontSize = 12.sp) }
+            Text("Send the full report to Elena. Scan the phone first so nothing is missing.", style = S.Body, modifier = Modifier.padding(bottom = 16.dp))
+            PrimaryButton("Share as file", { shareFile(ctx, report) }, Modifier.fillMaxWidth())
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuietButton("Share as text", { shareText(ctx, report) }, Modifier.weight(1f))
+                QuietButton("Copy", { copy("ElenaScanner report", report, "Report copied") }, Modifier.weight(1f))
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { SectionHeader("Preview", "${report.length} characters") }
+        item {
+            Text(report.take(2500), style = S.Axis, color = C.Text2, modifier = Modifier.padding(top = 12.dp))
+        }
+        item { SectionHeader("ElenaScanner") }
+        item {
+            ValueRow("Installed", BuildConfig.VERSION_NAME)
+            if (up != null) ValueRow("Latest", up.tag, if (up.isNewer) C.Warm else C.Text)
+            if (vm.updateMsg.isNotEmpty()) Text(caption(vm.updateMsg), style = S.Body, modifier = Modifier.padding(top = 12.dp))
+            if (vm.updateBusy && vm.updateProgress > 0) Progress(vm.updateProgress / 100f)
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (up != null && up.isNewer) PrimaryButton("Update now", { vm.downloadAndInstall() }, Modifier.weight(1f), enabled = !vm.updateBusy)
+                QuietButton("Check for update", { vm.checkUpdate() }, Modifier.weight(1f), enabled = !vm.updateBusy)
+            }
+            if (up != null && up.isNewer && up.notes.isNotBlank())
+                Text(up.notes.take(400), style = S.Body, modifier = Modifier.padding(top = 12.dp))
+        }
+        item { SectionHeader("Direct APK link") }
+        item {
+            Text(Updater.DIRECT_LINK, style = S.Axis, color = C.Text2, modifier = Modifier.padding(top = 12.dp, bottom = 12.dp))
+            QuietButton("Copy link", { copy("APK link", Updater.DIRECT_LINK, "Link copied") }, small = true)
+        }
     }
 }
