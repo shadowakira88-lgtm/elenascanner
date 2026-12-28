@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.elena.scanner.Shots" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-28T03:07:04" hostname="ip-10-0-136-144" time="7.837">
+  <properties/>
+  <testcase name="shots" classname="com.elena.scanner.Shots" time="7.837"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>
