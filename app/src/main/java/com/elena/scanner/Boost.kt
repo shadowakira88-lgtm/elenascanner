@@ -80,7 +80,7 @@ object Boost {
         sb.append("RAM free: ${fmtBytes(ramBefore)} → ${fmtBytes(ramAfter)}")
         sb.append(if (gained > 0) " (+${fmtBytes(gained)})\n" else "\n")
         if (mode == Shell.Mode.NONE) {
-            sb.append("Cache of other apps NOT cleared: Android only allows that with Shizuku or root. Turn on 'Control access' below, then Boost again.\n")
+            sb.append("Cache of other apps was not cleared: Android only allows that with Shizuku or root. Set up Startup control on this tab, then try again.\n")
         } else if (usage && cacheBefore > 0) {
             sb.append("Cache: ${fmtBytes(cacheBefore)} → ${fmtBytes(cacheAfter)} (freed ${fmtBytes((cacheBefore - cacheAfter).coerceAtLeast(0))})\n")
         } else if (cacheTrimmed) {

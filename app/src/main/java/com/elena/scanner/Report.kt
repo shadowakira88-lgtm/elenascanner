@@ -16,7 +16,7 @@ object Report {
                 "${fmtBytes(d.storageFree)} free (${"%.0f".format(freePct)}%). Keep at least 15% free for smooth startup."))
 
             val ramPct = d.ramAvail * 100.0 / d.ramTotal.coerceAtLeast(1)
-            if (d.lowMemory) out.add(Finding(Severity.HIGH, "System reports LOW memory",
+            if (d.lowMemory) out.add(Finding(Severity.HIGH, "System reports low memory",
                 "Free RAM ${fmtBytes(d.ramAvail)} of ${fmtBytes(d.ramTotal)}. Too many apps are holding memory."))
             else if (ramPct < 15) out.add(Finding(Severity.WARN, "Little free RAM",
                 "Free RAM ${fmtBytes(d.ramAvail)} of ${fmtBytes(d.ramTotal)} (${"%.0f".format(ramPct)}%)."))
@@ -37,7 +37,7 @@ object Report {
         val userApps = apps.filter { !it.isSystem }
         val boot = userApps.count { it.bootReceiver && !it.bootBlocked }
         if (boot >= 15) out.add(Finding(Severity.HIGH, "Many apps start at boot",
-            "$boot user apps register to start when the phone boots. This is the #1 cause of slow startup."))
+            "$boot user apps register to start when the phone boots. This is a common cause of slow startup."))
         else if (boot >= 8) out.add(Finding(Severity.WARN, "Quite a few apps start at boot",
             "$boot user apps register to start when the phone boots."))
 
