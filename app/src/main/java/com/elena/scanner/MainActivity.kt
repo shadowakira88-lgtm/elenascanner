@@ -106,7 +106,7 @@ private enum class Tab(val title: String, @DrawableRes val icon: Int) {
 }
 
 @Composable
-private fun AppRoot(vm: ScanVM) {
+internal fun AppRoot(vm: ScanVM) {
     var tab by remember { mutableIntStateOf(0) }
     val toastCtx = LocalContext.current
     LaunchedEffect(vm.message) {
